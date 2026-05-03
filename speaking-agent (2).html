@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Speaking Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f1ec;--surface:#fff;--surface2:#ede9e3;--border:#ddd8cf;
+  --accent:#2d6a4f;--accent-l:#52b788;--accent-p:#d8f3dc;
+  --text:#1a1a1a;--muted:#6e6e6e;--danger:#c0392b;
+  --shadow:0 4px 20px rgba(0,0,0,.07);--shadow-lg:0 12px 40px rgba(0,0,0,.14);
+  --r:14px;
+}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+.page{display:none;min-height:100vh}
+.page.active{display:block}
+
+/* ════ SETUP PAGE ════ */
+#setupPage{padding:24px 14px 52px}
+.hdr{text-align:center;margin-bottom:26px}
+.hdr h1{font-family:'Playfair Display',serif;font-size:clamp(1.5rem,5vw,2rem);letter-spacing:-.4px}
+.hdr p{color:var(--muted);font-size:.82rem;margin-top:4px}
+.dot{color:var(--accent)}
+.setup-wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:15px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+@media(max-width:520px){.two-col{grid-template-columns:1fr}}
+.card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);padding:20px;box-shadow:var(--shadow)}
+.ctitle{font-size:.76rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:12px}
+.uz{border:2px dashed var(--border);border-radius:10px;padding:20px 12px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);display:block}
+.uz:hover,.uz:focus-within{border-color:var(--accent-l);background:var(--accent-p)}
+.uz input{display:none}
+.uz-ico{font-size:1.9rem;margin-bottom:5px}
+.uz-lbl{font-size:.77rem;color:var(--muted);word-break:break-all}
+.uz-btn{margin-top:9px;display:inline-block;background:var(--accent);color:#fff;border-radius:7px;padding:5px 14px;font-size:.75rem;font-weight:500}
+.uz:hover .uz-btn{background:var(--accent-l)}
+.uz-img{width:100%;max-height:130px;object-fit:cover;border-radius:7px;margin-top:9px;display:none}
+.uz-vid{width:100%;max-height:130px;border-radius:7px;margin-top:9px;display:none}
+.uz.has-file .uz-lbl{color:var(--accent);font-weight:500}
+.audio-list{display:flex;flex-direction:column;gap:7px;margin-bottom:11px}
+.ai{display:flex;align-items:center;gap:9px;background:var(--surface2);border-radius:8px;padding:8px 11px;border:1px solid var(--border)}
+.ai-n{width:24px;height:24px;background:var(--accent);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.ai-nm{flex:1;font-size:.77rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.ai-del{background:none;border:none;cursor:pointer;color:var(--muted);font-size:.9rem;padding:2px 5px;border-radius:4px;transition:color .2s}
+.ai-del:hover{color:var(--danger)}
+.add-row{display:flex;gap:9px}
+.add-row input{display:none}
+.btn-sec{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 13px;font-size:.8rem;cursor:pointer;font-family:inherit;font-weight:500;color:var(--text);transition:all .2s}
+.btn-sec:hover{border-color:var(--accent-l);background:var(--accent-p);color:var(--accent)}
+.btn-launch{width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:.95rem;font-weight:600;font-family:inherit;cursor:pointer;transition:background .2s,transform .1s;box-shadow:0 4px 14px rgba(45,106,79,.25)}
+.btn-launch:hover{background:var(--accent-l);transform:translateY(-1px)}
+.btn-launch:active{transform:translateY(0)}
+.btn-launch:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;box-shadow:none;transform:none}
+.setup-st{font-size:.75rem;color:var(--muted);text-align:center;margin-top:7px}
+.setup-st.ok{color:var(--accent)}
+
+/* ════ AGENT PAGE — full screen avatar ════ */
+#agentPage{
+  position:fixed;inset:0;
+  background:#000;
+  display:none;
+  overflow:hidden;
+}
+#agentPage.active{display:block}
+
+/* avatar fills entire screen */
+.av-bg{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  background:#000;
+}
+#agentPhoto,#agentVideo{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  transition:opacity .3s;
+}
+#agentPhoto{opacity:1;z-index:1}
+#agentVideo{opacity:0;z-index:2}
+.av-bg.playing #agentPhoto{opacity:0}
+.av-bg.playing #agentVideo{opacity:1}
+
+/* YOUR TURN overlay (full screen) */
+.yt-ov{
+  position:absolute;inset:0;z-index:20;
+  background:rgba(10,10,10,.6);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.yt-ov.on{opacity:1;pointer-events:auto}
+.yt-badge{
+  background:#3498db;color:#fff;
+  font-size:1.15rem;font-weight:700;
+  padding:12px 32px;border-radius:32px;
+  letter-spacing:.05em;
+  box-shadow:0 6px 24px rgba(52,152,219,.45);
+  animation:ytp .4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes ytp{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.yt-sub{color:rgba(255,255,255,.72);font-size:.82rem}
+
+/* waveform floating above mic */
+.wave-wrap{
+  position:absolute;z-index:30;
+  bottom:130px;left:50%;transform:translateX(-50%);
+  width:min(320px,70vw);
+  display:none;
+}
+.wave-wrap.on{display:block}
+#waveCanvas{width:100%;height:32px;border-radius:8px;background:rgba(0,0,0,.35);display:block}
+
+/* ── floating bottom bar ── */
+.bottom-bar{
+  position:absolute;bottom:0;left:0;right:0;z-index:40;
+  padding:14px 16px 24px;
+  background:linear-gradient(to top,rgba(0,0,0,.75) 0%,rgba(0,0,0,0) 100%);
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+}
+
+/* status row */
+.status-row{display:flex;align-items:center;gap:8px}
+.sdot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.4);flex-shrink:0;transition:background .3s}
+.sdot.listening{background:#f39c12;animation:po .8s infinite}
+.sdot.speaking{background:var(--accent-l);animation:pg .8s infinite}
+.sdot.your-turn{background:#3498db;animation:pb .8s infinite}
+@keyframes po{0%,100%{box-shadow:0 0 0 0 rgba(243,156,18,.5)}50%{box-shadow:0 0 0 7px rgba(243,156,18,0)}}
+@keyframes pg{0%,100%{box-shadow:0 0 0 0 rgba(82,183,136,.5)}50%{box-shadow:0 0 0 7px rgba(82,183,136,0)}}
+@keyframes pb{0%,100%{box-shadow:0 0 0 0 rgba(52,152,219,.5)}50%{box-shadow:0 0 0 7px rgba(52,152,219,0)}}
+.slbl{font-size:.78rem;color:rgba(255,255,255,.85);font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+
+/* progress dots */
+.prog-dots{display:flex;gap:7px;align-items:center}
+.pdot{
+  width:10px;height:10px;border-radius:50%;
+  background:rgba(255,255,255,.25);
+  border:1.5px solid rgba(255,255,255,.3);
+  transition:all .3s;
+  flex-shrink:0;
+}
+.pdot.done{background:var(--accent-l);border-color:var(--accent-l)}
+.pdot.active{background:#fff;border-color:#fff;transform:scale(1.3)}
+
+/* mic + action row */
+.action-row{display:flex;align-items:center;gap:20px}
+
+/* back button */
+.btn-back-float{
+  width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,.15);
+  border:1.5px solid rgba(255,255,255,.3);
+  color:#fff;font-size:.85rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s;backdrop-filter:blur(6px);
+}
+.btn-back-float:hover{background:rgba(255,255,255,.28)}
+
+/* mic button */
+.mic-btn{
+  width:68px;height:68px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:1.6rem;
+  border:3px solid rgba(255,255,255,.85);
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s,transform .15s,box-shadow .2s;
+  box-shadow:0 4px 22px rgba(0,0,0,.45);
+}
+.mic-btn:hover{background:var(--accent-l);transform:scale(1.07)}
+.mic-btn.rec{background:var(--danger);animation:pr .7s infinite}
+.mic-btn:disabled{background:rgba(100,100,100,.6);cursor:not-allowed;animation:none;border-color:rgba(255,255,255,.2)}
+@keyframes pr{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,.55)}50%{box-shadow:0 0 0 16px rgba(192,57,43,0)}}
+
+/* fullscreen button */
+.btn-fs{
+  width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,.15);
+  border:1.5px solid rgba(255,255,255,.3);
+  color:#fff;font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s;backdrop-filter:blur(6px);
+}
+.btn-fs:hover{background:rgba(255,255,255,.28)}
+
+/* audio progress bar (thin, above bottom bar) */
+.audio-prog-wrap{
+  width:min(340px,80vw);
+  display:none;
+}
+.audio-prog-wrap.on{display:block}
+.audio-prog-bar{height:3px;background:rgba(255,255,255,.2);border-radius:2px;overflow:hidden}
+.audio-prog-fill{height:100%;background:var(--accent-l);border-radius:2px;width:0%;transition:width .2s}
+.audio-prog-label{font-size:.68rem;color:rgba(255,255,255,.55);text-align:center;margin-top:4px}
+
+/* top-right corner: clip counter */
+.clip-counter{
+  position:absolute;top:16px;right:16px;z-index:40;
+  background:rgba(0,0,0,.4);color:rgba(255,255,255,.85);
+  font-size:.75rem;font-weight:600;
+  padding:5px 12px;border-radius:20px;
+  backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.12);
+}
+
+/* top-left: back (shown separately for clarity on mobile) */
+.top-left-bar{
+  position:absolute;top:14px;left:14px;z-index:40;
+  display:flex;gap:8px;align-items:center;
+}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ PAGE 1 — SETUP ═══════════════ -->
+<div id="setupPage" class="page active">
+  <div class="hdr">
+    <h1>Speaking Agent <span class="dot">·</span></h1>
+    <p>Upload your photo, lip-sync video and voice clips to get started</p>
+  </div>
+  <div class="setup-wrap">
+
+    <div class="two-col">
+      <!-- Photo -->
+      <div class="card">
+        <div class="ctitle">🖼 Your Photo (PNG / JPEG)</div>
+        <label class="uz" id="photoZone">
+          <input type="file" id="photoInput" accept="image/png,image/jpeg,image/jpg"/>
+          <div class="uz-ico">📷</div>
+          <div class="uz-lbl">Tap to choose your photo</div>
+          <div class="uz-btn">Choose Photo</div>
+          <img class="uz-img" id="photoPreview" alt=""/>
+        </label>
+      </div>
+      <!-- Video -->
+      <div class="card">
+        <div class="ctitle">🎬 Lip-Sync Video (MP4)</div>
+        <label class="uz" id="videoZone">
+          <input type="file" id="videoInput" accept="video/mp4,video/*"/>
+          <div class="uz-ico">🎥</div>
+          <div class="uz-lbl">Tap to choose your MP4 video</div>
+          <div class="uz-btn">Choose Video</div>
+          <video class="uz-vid" id="videoPreview" muted playsinline loop></video>
+        </label>
+      </div>
+    </div>
+
+    <!-- Audios -->
+    <div class="card">
+      <div class="ctitle">🎙 Voice Audio Clips — WAV / MP3 (up to 6, in play order)</div>
+      <div class="audio-list" id="audioList"></div>
+      <div class="add-row">
+        <input type="file" id="audioInput" accept="audio/wav,audio/x-wav,audio/mp3,audio/mpeg,audio/*" multiple/>
+        <button class="btn-sec" onclick="document.getElementById('audioInput').click()">＋ Add Audio Clip(s)</button>
+      </div>
+    </div>
+
+    <div>
+      <button class="btn-launch" id="launchBtn" disabled onclick="launchAgent()">Launch Agent →</button>
+      <div class="setup-st" id="setupSt">Add a photo, video and at least 1 audio clip to continue.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 2 — AGENT (fullscreen) ═══════════════ -->
+<div id="agentPage" class="page">
+
+  <!-- full-bleed avatar -->
+  <div class="av-bg" id="avBg">
+    <img id="agentPhoto" src="" alt="You"/>
+    <video id="agentVideo" playsinline loop muted></video>
+  </div>
+
+  <!-- YOUR TURN full-screen overlay -->
+  <div class="yt-ov" id="ytOv">
+    <div class="yt-badge">YOUR TURN 🎤</div>
+    <div class="yt-sub">Tap the mic button to speak</div>
+  </div>
+
+  <!-- top-left: back button -->
+  <div class="top-left-bar">
+    <button class="btn-back-float" onclick="goBack()" title="Back to setup">←</button>
+  </div>
+
+  <!-- top-right: clip counter -->
+  <div class="clip-counter" id="clipCounter">1 / 1</div>
+
+  <!-- waveform while recording -->
+  <div class="wave-wrap" id="waveWrap">
+    <canvas id="waveCanvas" height="32"></canvas>
+  </div>
+
+  <!-- bottom floating bar -->
+  <div class="bottom-bar">
+
+    <!-- status -->
+    <div class="status-row">
+      <div class="sdot" id="sdot"></div>
+      <span class="slbl" id="slbl">Ready</span>
+    </div>
+
+    <!-- audio progress bar (shows while clip plays) -->
+    <div class="audio-prog-wrap" id="audioProgWrap">
+      <div class="audio-prog-bar"><div class="audio-prog-fill" id="audioProgFill"></div></div>
+      <div class="audio-prog-label" id="audioProgLabel">Clip 1</div>
+    </div>
+
+    <!-- progress dots -->
+    <div class="prog-dots" id="progDots"></div>
+
+    <!-- mic + back + fullscreen -->
+    <div class="action-row">
+      <button class="btn-back-float" onclick="goBack()" title="Back">⬅</button>
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
+      <button class="btn-fs" id="fsBtn" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ══ STATE ══
+const S={
+  photo:null, video:null, audios:[],
+  idx:0, recording:false,
+  mr:null, stream:null,
+  audioCtx:null, analyser:null, raf:null, progTimer:null,
+};
+
+// ══ SETUP — Photo ══
+document.getElementById('photoInput').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  S.photo=f;
+  const img=document.getElementById('photoPreview');
+  img.src=URL.createObjectURL(f);img.style.display='block';
+  const z=document.getElementById('photoZone');
+  z.querySelector('.uz-lbl').textContent=f.name;z.classList.add('has-file');
+  checkReady();
+});
+
+// ══ SETUP — Video ══
+document.getElementById('videoInput').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  S.video=f;
+  const v=document.getElementById('videoPreview');
+  v.src=URL.createObjectURL(f);v.style.display='block';v.play().catch(()=>{});
+  const z=document.getElementById('videoZone');
+  z.querySelector('.uz-lbl').textContent=f.name;z.classList.add('has-file');
+  checkReady();
+});
+
+// ══ SETUP — Audios ══
+document.getElementById('audioInput').addEventListener('change',e=>{
+  Array.from(e.target.files).forEach(f=>{
+    if(S.audios.length>=6)return;
+    S.audios.push({file:f,name:f.name,url:URL.createObjectURL(f)});
+  });
+  e.target.value='';renderAudioList();checkReady();
+});
+
+function renderAudioList(){
+  const el=document.getElementById('audioList');el.innerHTML='';
+  S.audios.forEach((a,i)=>{
+    el.insertAdjacentHTML('beforeend',
+      `<div class="ai">
+        <div class="ai-n">${i+1}</div>
+        <div class="ai-nm" title="${a.name}">${a.name}</div>
+        <button class="ai-del" onclick="delAudio(${i})">✕</button>
+      </div>`);
+  });
+}
+function delAudio(i){S.audios.splice(i,1);renderAudioList();checkReady();}
+
+function checkReady(){
+  const ok=S.photo&&S.video&&S.audios.length>0;
+  document.getElementById('launchBtn').disabled=!ok;
+  const st=document.getElementById('setupSt');
+  if(ok){
+    st.textContent=`✓ Ready — ${S.audios.length} clip(s) loaded. Tap Launch!`;
+    st.className='setup-st ok';
+  } else {
+    const m=[];
+    if(!S.photo)m.push('photo');
+    if(!S.video)m.push('video');
+    if(!S.audios.length)m.push('at least 1 audio');
+    st.textContent='Still needed: '+m.join(', ')+'.';
+    st.className='setup-st';
+  }
+}
+
+// ══ LAUNCH ══
+function launchAgent(){
+  document.getElementById('agentPhoto').src=URL.createObjectURL(S.photo);
+  const vid=document.getElementById('agentVideo');
+  vid.src=URL.createObjectURL(S.video);vid.load();
+  S.idx=0;
+  renderDots();
+  updateCounter();
+  showPage('agentPage');
+  setStatus('idle');
+}
+
+function goBack(){
+  stopAll();
+  exitFullscreen();
+  showPage('setupPage');
+}
+
+// ══ DOTS (progress) ══
+function renderDots(){
+  const el=document.getElementById('progDots');el.innerHTML='';
+  S.audios.forEach((_,i)=>{
+    el.insertAdjacentHTML('beforeend',
+      `<div class="pdot${i===S.idx?' active':''}${i<S.idx?' done':''}" id="pd${i}"></div>`);
+  });
+}
+function updateDots(){
+  S.audios.forEach((_,i)=>{
+    const el=document.getElementById('pd'+i);if(!el)return;
+    el.className='pdot'+(i===S.idx?' active':'')+(i<S.idx?' done':'');
+  });
+}
+function updateCounter(){
+  document.getElementById('clipCounter').textContent=
+    `${Math.min(S.idx+1,S.audios.length)} / ${S.audios.length}`;
+}
+
+// ══ STATUS ══
+function setStatus(s){
+  const dot=document.getElementById('sdot');
+  const lbl=document.getElementById('slbl');
+  const mic=document.getElementById('micBtn');
+  const ytOv=document.getElementById('ytOv');
+  dot.className='sdot';
+  ytOv.classList.remove('on');
+  mic.classList.remove('rec');
+
+  const done=S.idx>=S.audios.length;
+
+  if(s==='idle'){
+    if(done){
+      lbl.textContent='✓ All clips played!';
+      mic.disabled=true;
+    } else {
+      dot.classList.add('your-turn');
+      lbl.textContent='Your turn — tap mic to speak';
+      mic.disabled=false;
+      ytOv.classList.add('on');
+    }
+  } else if(s==='listening'){
+    dot.classList.add('listening');
+    lbl.textContent='Listening… tap to stop';
+    mic.disabled=false;
+    mic.classList.add('rec');
+  } else if(s==='speaking'){
+    dot.classList.add('speaking');
+    lbl.textContent=`Playing clip ${S.idx+1} of ${S.audios.length}…`;
+    mic.disabled=true;
+  }
+}
+
+// ══ MIC TOGGLE ══
+async function toggleMic(){
+  if(S.recording){stopRecording();}else{await startRecording();}
+}
+async function startRecording(){
+  document.getElementById('ytOv').classList.remove('on');
+  try{S.stream=await navigator.mediaDevices.getUserMedia({audio:true});}
+  catch(e){alert('Microphone access denied. Please allow mic permission.');return;}
+  S.recording=true;
+  setStatus('listening');
+  setupWaveform(S.stream);
+  S.mr=new MediaRecorder(S.stream);
+  S.mr.start();
+  S.mr.addEventListener('stop',()=>{
+    S.stream.getTracks().forEach(t=>t.stop());
+    stopWaveform();
+    playCurrentAudio();
+  });
+}
+function stopRecording(){
+  if(S.mr&&S.mr.state!=='inactive')S.mr.stop();
+  S.recording=false;
+}
+
+// ══ WAVEFORM ══
+function setupWaveform(stream){
+  S.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  S.analyser=S.audioCtx.createAnalyser();S.analyser.fftSize=64;
+  S.audioCtx.createMediaStreamSource(stream).connect(S.analyser);
+  document.getElementById('waveWrap').classList.add('on');
+  drawWave();
+}
+function drawWave(){
+  const canvas=document.getElementById('waveCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth||280;
+  canvas.width=W*devicePixelRatio;canvas.height=32*devicePixelRatio;
+  ctx.scale(devicePixelRatio,devicePixelRatio);
+  const buf=new Uint8Array(S.analyser.frequencyBinCount);
+  function frame(){
+    S.raf=requestAnimationFrame(frame);
+    S.analyser.getByteFrequencyData(buf);
+    ctx.clearRect(0,0,W,32);
+    const bw=W/buf.length*1.6;
+    buf.forEach((v,i)=>{
+      const h=(v/255)*26;
+      ctx.fillStyle=`rgba(82,183,136,${.4+v/510})`;
+      ctx.beginPath();ctx.roundRect(i*(bw+1),(32-h)/2,bw,h,2);ctx.fill();
+    });
+  }
+  frame();
+}
+function stopWaveform(){
+  if(S.raf)cancelAnimationFrame(S.raf);
+  if(S.audioCtx)S.audioCtx.close().catch(()=>{});
+  document.getElementById('waveWrap').classList.remove('on');
+  const c=document.getElementById('waveCanvas');
+  c.getContext('2d').clearRect(0,0,c.width,c.height);
+}
+
+// ══ PLAY AUDIO + VIDEO (WAV via AudioContext) ══
+function playCurrentAudio(){
+  if(S.idx>=S.audios.length){setStatus('idle');return;}
+  const clip=S.audios[S.idx];
+  setStatus('speaking');
+
+  // audio progress bar
+  const pw=document.getElementById('audioProgWrap');
+  const pf=document.getElementById('audioProgFill');
+  const pl=document.getElementById('audioProgLabel');
+  pw.classList.add('on');
+  pf.style.width='0%';
+  pl.textContent=`Clip ${S.idx+1} of ${S.audios.length}`;
+
+  // lip-sync video (muted loop)
+  const vid=document.getElementById('agentVideo');
+  const bg=document.getElementById('avBg');
+  bg.classList.add('playing');
+  vid.currentTime=0;vid.muted=true;
+  vid.play().catch(()=>{});
+
+  // fetch + decode for guaranteed WAV / MP3 playback
+  fetch(clip.url)
+    .then(r=>{if(!r.ok)throw new Error('Fetch failed '+r.status);return r.arrayBuffer();})
+    .then(buf=>{
+      const ac=new(window.AudioContext||window.webkitAudioContext)();
+      return ac.resume().then(()=>ac.decodeAudioData(buf)).then(decoded=>({ac,decoded}));
+    })
+    .then(({ac,decoded})=>{
+      const src=ac.createBufferSource();
+      src.buffer=decoded;
+      src.connect(ac.destination);
+      const dur=decoded.duration;
+      const t0=ac.currentTime;
+      S.progTimer=setInterval(()=>{
+        const pct=dur?Math.min((ac.currentTime-t0)/dur,1)*100:0;
+        pf.style.width=pct+'%';
+      },150);
+      src.onended=()=>{
+        clearInterval(S.progTimer);
+        pf.style.width='100%';
+        ac.close();
+        vid.pause();
+        bg.classList.remove('playing');
+        S.idx++;
+        updateDots();
+        updateCounter();
+        setTimeout(()=>{pw.classList.remove('on');setStatus('idle');},350);
+      };
+      src.start(0);
+    })
+    .catch(err=>{
+      console.error('Audio error:',err);
+      alert('Could not play clip '+(S.idx+1)+': '+err.message);
+      vid.pause();bg.classList.remove('playing');pw.classList.remove('on');
+      S.idx++;updateDots();updateCounter();setStatus('idle');
+    });
+}
+
+function stopAll(){
+  stopRecording();stopWaveform();
+  clearInterval(S.progTimer);
+  const vid=document.getElementById('agentVideo');vid.pause();
+  document.getElementById('avBg').classList.remove('playing');
+  document.getElementById('audioProgWrap').classList.remove('on');
+}
+
+// ══ FULLSCREEN ══
+function toggleFullscreen(){
+  const el=document.getElementById('agentPage');
+  if(!document.fullscreenElement&&!document.webkitFullscreenElement){
+    (el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen).call(el);
+    document.getElementById('fsBtn').textContent='✕';
+    document.getElementById('fsBtn').title='Exit fullscreen';
+  } else {
+    exitFullscreen();
+  }
+}
+function exitFullscreen(){
+  try{
+    if(document.exitFullscreen)document.exitFullscreen();
+    else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+  }catch(e){}
+  document.getElementById('fsBtn').textContent='⛶';
+  document.getElementById('fsBtn').title='Fullscreen';
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement){
+    document.getElementById('fsBtn').textContent='⛶';
+  }
+});
+
+// ══ PAGE NAV ══
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+</script>
+</body>
+</html>
